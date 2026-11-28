@@ -1,0 +1,306 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NULLSPACE</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    overflow: hidden;
+    background: #000;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    display: block;
+}
+
+.title {
+    position: fixed;
+    top: 35px;
+    left: 40px;
+    color: rgba(255,255,255,0.65);
+    font-size: 12px;
+    letter-spacing: 7px;
+    z-index: 2;
+}
+
+.subtitle {
+    position: fixed;
+    bottom: 35px;
+    left: 40px;
+    color: rgba(255,255,255,0.25);
+    font-size: 10px;
+    letter-spacing: 4px;
+    z-index: 2;
+}
+</style>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+    }
+}
+</script>
+</head>
+
+<body>
+
+<div class="title">NULLSPACE</div>
+<div class="subtitle">INFINITE GEOMETRY</div>
+
+<script type="module">
+import * as THREE from "three";
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x020208);
+scene.fog = new THREE.FogExp2(0x050510, 0.012);
+
+const camera = new THREE.PerspectiveCamera(
+    75,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    300
+);
+
+camera.position.set(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: "high-performance"
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+
+document.body.appendChild(renderer.domElement);
+
+// LIGHTING
+
+scene.add(new THREE.AmbientLight(0x777799, 1.8));
+
+const light1 = new THREE.PointLight(0x5577ff, 180, 100);
+light1.position.set(8, 5, -20);
+scene.add(light1);
+
+const light2 = new THREE.PointLight(0xff55cc, 150, 100);
+light2.position.set(-8, -5, -40);
+scene.add(light2);
+
+const light3 = new THREE.PointLight(0x55ffee, 120, 100);
+light3.position.set(0, 8, -80);
+scene.add(light3);
+
+// GEOMETRIES
+
+const geometries = [
+    new THREE.OctahedronGeometry(1, 0),
+    new THREE.IcosahedronGeometry(1, 0),
+    new THREE.TetrahedronGeometry(1, 0),
+    new THREE.DodecahedronGeometry(1, 0),
+    new THREE.BoxGeometry(1.5, 1.5, 1.5),
+    new THREE.TorusGeometry(0.8, 0.12, 12, 48)
+];
+
+const materials = [
+    new THREE.MeshPhysicalMaterial({
+        color: 0x273b75,
+        metalness: 0.85,
+        roughness: 0.22,
+        clearcoat: 1
+    }),
+    new THREE.MeshPhysicalMaterial({
+        color: 0x623b80,
+        metalness: 0.75,
+        roughness: 0.25,
+        clearcoat: 1
+    }),
+    new THREE.MeshPhysicalMaterial({
+        color: 0x245d65,
+        metalness: 0.8,
+        roughness: 0.2
+    }),
+    new THREE.MeshPhysicalMaterial({
+        color: 0x555566,
+        metalness: 0.9,
+        roughness: 0.3
+    })
+];
+
+// OBJECT FIELD
+
+const objects = [];
+
+function random(min, max) {
+    return Math.random() * (max - min) + min;
+}
+
+function createObject(z) {
+    const geometry = geometries[
+        Math.floor(Math.random() * geometries.length)
+    ];
+
+    const material = materials[
+        Math.floor(Math.random() * materials.length)
+    ];
+
+    const group = new THREE.Group();
+
+    const mesh = new THREE.Mesh(geometry, material);
+
+    const scale = random(0.6, 3.8);
+    mesh.scale.setScalar(scale);
+
+    group.add(mesh);
+
+    const edges = new THREE.EdgesGeometry(geometry);
+
+    const line = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({
+            color: 0x9aafff,
+            transparent: true,
+            opacity: 0.55
+        })
+    );
+
+    line.scale.copy(mesh.scale);
+    group.add(line);
+
+    group.position.set(
+        random(-17, 17),
+        random(-10, 10),
+        z
+    );
+
+    group.rotation.set(
+        random(0, Math.PI),
+        random(0, Math.PI),
+        random(0, Math.PI)
+    );
+
+    scene.add(group);
+
+    objects.push({
+        group,
+        rotationSpeed: random(0.001, 0.008),
+        drift: random(0.001, 0.008)
+    });
+}
+
+for (let i = 0; i < 75; i++) {
+    createObject(random(-220, -12));
+}
+
+// STARS
+
+const starGeometry = new THREE.BufferGeometry();
+const starPositions = [];
+
+for (let i = 0; i < 1600; i++) {
+    starPositions.push(
+        random(-90, 90),
+        random(-55, 55),
+        random(-220, 10)
+    );
+}
+
+starGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(starPositions, 3)
+);
+
+const stars = new THREE.Points(
+    starGeometry,
+    new THREE.PointsMaterial({
+        color: 0xb9c5ff,
+        size: 0.12,
+        transparent: true,
+        opacity: 0.7
+    })
+);
+
+scene.add(stars);
+
+// ANIMATION
+
+let time = 0;
+const clock = new THREE.Clock();
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    const delta = Math.min(clock.getDelta(), 0.05);
+    time += delta;
+
+    // Forward flight
+    camera.position.z -= delta * 9;
+
+    // Gentle camera movement
+    camera.position.x = Math.sin(time * 0.18) * 1.5;
+    camera.position.y = Math.cos(time * 0.14) * 0.8;
+
+    camera.rotation.z = Math.sin(time * 0.12) * 0.025;
+
+    // Rotate objects
+    for (const object of objects) {
+        const group = object.group;
+
+        group.rotation.x += object.rotationSpeed;
+        group.rotation.y += object.rotationSpeed * 0.7;
+        group.rotation.z += object.rotationSpeed * 0.4;
+
+        group.position.x += Math.sin(time * object.drift) * 0.003;
+
+        // Recycle objects behind camera
+        if (group.position.z > camera.position.z + 12) {
+            group.position.z = camera.position.z - random(150, 220);
+            group.position.x = random(-17, 17);
+            group.position.y = random(-10, 10);
+        }
+    }
+
+    // Recycle stars
+    const positions = starGeometry.attributes.position;
+
+    for (let i = 0; i < positions.count; i++) {
+        const z = positions.getZ(i);
+
+        if (z > camera.position.z + 5) {
+            positions.setZ(i, camera.position.z - random(150, 220));
+            positions.setX(i, random(-90, 90));
+            positions.setY(i, random(-55, 55));
+        }
+    }
+
+    positions.needsUpdate = true;
+
+    renderer.render(scene, camera);
+}
+
+animate();
+
+// RESIZE
+
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+
+</body>
+</html>
